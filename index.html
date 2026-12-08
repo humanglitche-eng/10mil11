@@ -576,7 +576,7 @@
         <div class="c-row"><b>WhatsApp</b><a href="https://wa.me/5492214545088?text=Hola%2010Mil11!%20Quiero%20asesorarme%20por%20una%20l%C3%A1mpara." target="_blank" rel="noopener">221 454 5088</a></div>
         <div class="c-row"><b>Instagram</b><a href="https://www.instagram.com/lamparas_10mil11/" target="_blank" rel="noopener">@lamparas_10mil11</a></div>
         <div class="c-row"><b>Tienda online</b><a href="https://lamparasconamor10mil11.mitiendanube.com/" target="_blank" rel="noopener">lamparasconamor10mil11.mitiendanube.com</a></div>
-        <div class="c-row"><b>Envíos y pago</b><span style="color:var(--ink-dim)">Seña del 50% por transferencia (o efectivo si estás cerca) y el resto al terminar, o el total de una vez con Mercado Pago, 3 cuotas sin interés con débito (GoCuotas) o transferencia · Envío por Vía Cargo a todo el país, a cargo del comprador, o retiro en el taller</span></div>
+        <div class="c-row"><b>Envíos y pago</b><span style="color:var(--ink-dim)">Seña del 50% por transferencia (o efectivo si estás cerca) y el resto al terminar, o el total de una vez con Mercado Pago, tarjeta en 1 pago, 3 cuotas sin interés con débito (GoCuotas) o transferencia · Envío por Vía Cargo a todo el país, a cargo del comprador, o retiro en el taller</span></div>
       </div>
     </div>
     <div class="c-photo"><img src="img/hero.jpg" alt="Lámpara encendida al atardecer en el jardín del taller" loading="lazy"></div>
@@ -635,6 +635,7 @@
         <span class="sub-l">Pagás con</span>
         <div class="chips" id="pvForma"></div>
         <p class="fine" id="pvGo" hidden>3 cuotas sin interés con débito (CFT 0%, TNA 0%, TEA 0%). GoCuotas te pide la tarjeta y te valida con un SMS al celular que dejaste arriba.</p>
+        <p class="fine" id="pvPw" hidden>Crédito o débito, en 1 pago. Cargás la tarjeta en el paso siguiente; el pago lo procesa Payway y nosotros no vemos los datos.</p>
         <p class="pv-tot" id="pvTot"></p>
         <button class="btn solid" id="pvPagar" type="submit">Comprar</button>
         <p class="pv-fecha" id="pvFecha"></p>
@@ -870,7 +871,7 @@ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
 // ── La lámpara: ventana de producto (expositor de fotos) y compra directa ──
 // La foto o el nombre de una tarjeta abren la ventana; «Comprar» va derecho al
 // formulario: nombre, WhatsApp, mail, entrega, total o seña. El total se paga con Mercado Pago,
-// GoCuotas (3 cuotas sin interés con débito) o transferencia; la seña, solo por transferencia
+// GoCuotas (3 cuotas sin interés con débito), tarjeta en 1 pago (Payway) o transferencia; la seña, solo por transferencia
 // (regla del owner, 07/11). Se ofrece lo que el comercio tenga
 // prendido en su panel. La página nunca manda precios: pide la variante (`total` o
 // `sena`) y la API calcula lo que se cobra. Mercado Pago devuelve al cliente a
@@ -882,7 +883,10 @@ const SITIO='https://www.10mil11.com/';
 const RES={listo:false,formas:[],trf:null,precios:{}};
 // Las formas que cobra un proveedor: `id` es el de la API. La transferencia no pasa por acá.
 const ONLINE={mp:{id:'mercadopago',nom:'Mercado Pago',chip:'Mercado Pago'},
-              go:{id:'gocuotas',nom:'GoCuotas',chip:'GoCuotas · 3 cuotas sin interés'}};
+              go:{id:'gocuotas',nom:'GoCuotas',chip:'GoCuotas · 3 cuotas sin interés'},
+              pw:{id:'payway',nom:'tarjeta',chip:'Tarjeta · 1 pago'}};
+// La vuelta a gracias.html: el `via` dice quién cobró (sin `via`, Mercado Pago).
+const vueltaDe=f=>new URL('gracias.html'+(f==='mp'?'':'?via='+f),location.href).href;
 // Cuotas sin interés de GoCuotas: las que tiene la sucursal. Si cambian, cambiar también la franja de arriba.
 const CUOTAS_GO=3, cuota=v=>fmt(Math.round(v/CUOTAS_GO));
 const $=id=>document.getElementById(id);
@@ -1010,7 +1014,7 @@ function chips(el,opts,val,set){
 function form(){
   const d=C.p[id], pr=RES.listo&&RES.precios[d.a];
   if(!pr) return;
-  // La seña va solo por transferencia; Mercado Pago y GoCuotas cobran el total.
+  // La seña va solo por transferencia; Mercado Pago, GoCuotas y Payway cobran el total.
   const modos=[pr.total&&'total',pr.sena&&RES.formas.includes('trf')&&'sena'].filter(Boolean);
   if(!modos.includes(modo)) modo=modos[0];
   const formas=modo==='sena'?['trf']:RES.formas;
@@ -1018,7 +1022,7 @@ function form(){
   chips($('pvModo'),modos.map(m=>[m,m==='total'?`Pago total · ${fmt(pr.total)}`:`Seña 50% · ${fmt(pr.sena)} · por transferencia`]),modo,v=>{ if(v==='total'&&modo==='sena') forma=RES.formas[0]; modo=v; });
   chips($('pvEnt'),[['envio','Envío a domicilio'],['retiro','Retiro en el taller']],entrega,v=>entrega=v);
   chips($('pvForma'),formas.map(f=>[f,ONLINE[f]?ONLINE[f].chip:'Transferencia']),forma,v=>forma=v);
-  $('pvGo').hidden=forma!=='go';
+  $('pvGo').hidden=forma!=='go'; $('pvPw').hidden=forma!=='pw';
   $('fDirL').hidden=entrega!=='envio';
   const monto=modo==='total'?pr.total:pr.sena;
   $('pvTot').innerHTML=(modo==='total'?`Total: <b>${fmt(pr.total)}</b>`:`Seña: <b>${fmt(pr.sena)}</b> · el resto (${fmt(pr.saldo)}) cuando esté lista`)
@@ -1059,12 +1063,13 @@ $('pvForm').addEventListener('submit',async e=>{
     medir('pedido',{modelo:d.full,modo,pago:forma,entrega});
     gracias.searchParams.set('p',p.codigo);
     if(ONLINE[forma]){
-      msg(`Abriendo ${ONLINE[forma].nom}…`);
-      // GoCuotas vuelve con r=ok|no igual que Mercado Pago: el `via` dice cuál fue.
+      msg(forma==='pw'?'Abriendo el pago con tarjeta…':`Abriendo ${ONLINE[forma].nom}…`);
+      // GoCuotas y Payway vuelven con r=ok|no igual que Mercado Pago. La tarjeta se carga en la página de pago
+      // de la plataforma, que necesita la vuelta en el link (solo acepta www.10mil11.com).
       const q=await fetch(`${API}/v1/10mil11/pedidos/${encodeURIComponent(p.codigo)}/pagar`,{method:'POST',
-        headers:{'content-type':'application/json'},body:JSON.stringify({proveedor:ONLINE[forma].id,volver:new URL('gracias.html'+(forma==='go'?'?via=go':''),location.href).href})});
+        headers:{'content-type':'application/json'},body:JSON.stringify({proveedor:ONLINE[forma].id,volver:vueltaDe(forma)})});
       const j=await q.json().catch(()=>({}));
-      if(q.ok&&j.url){ location.href=j.url; return; }
+      if(q.ok&&j.url){ location.href=forma==='pw'?j.url+'&volver='+encodeURIComponent(vueltaDe('pw')):j.url; return; }
       gracias.searchParams.set('via',forma); gracias.searchParams.set('r','no');
     } else gracias.searchParams.set('via','trf');
     location.href=gracias.href;
@@ -1080,7 +1085,7 @@ desdeHash();   // al final: abrir usa todo lo de arriba
 <script>
 // El chat: en el sitio oficial habla como 10Mil11 (no como demo) y su chat-ia.js
 // está al lado; en la vitrina es el de las demos, una carpeta más arriba.
-window.DEMO_CHAT=Object.assign({"demo":"10mil11","negocio":"10Mil11 — Lámparas con Amor","rubro":"lámparas de hierro y caireles hechas a mano","rol":"vendedor","objetivo":"producto","whatsapp":"5492214545088","color":"#d3a95e","datos":"10Mil11 · Lámparas con Amor hace lámparas de hierro y caireles a mano en La Plata: se corta, se pinta y se viste cairel por cairel en el taller. Cómo se compra: asesoría por WhatsApp (el espacio, la altura del techo, el largo de la mesa); seña del 50% por transferencia, o en efectivo si está cerca; el total también se puede pagar de una vez con Mercado Pago o con GoCuotas (3 cuotas sin interés con tarjeta de débito, solo para el pago total); la entrega es a los 20 días de la compra (la página muestra la fecha exacta al comprar; si cae domingo, pasa al lunes), y la fecha prometida se cumple ese día o antes; aviso de lista y saldo del 50%; envío por Vía Cargo a todo el país a cargo del comprador (el costo se cotiza según la localidad) o retiro en el taller. Caireles almendra, péndulo, gotita u hojita; plaquetas de cristal de una o dos perforaciones; hierro finito, gruesito o grueso. En la página se compra cada modelo del catálogo pagando el total (con Mercado Pago, GoCuotas o transferencia) o una seña del 50% (solo por transferencia). No inventes costos de envío, fechas exactas ni modelos que no estén en el catálogo: para eso, derivá al WhatsApp 221 454 5088."},
+window.DEMO_CHAT=Object.assign({"demo":"10mil11","negocio":"10Mil11 — Lámparas con Amor","rubro":"lámparas de hierro y caireles hechas a mano","rol":"vendedor","objetivo":"producto","whatsapp":"5492214545088","color":"#d3a95e","datos":"10Mil11 · Lámparas con Amor hace lámparas de hierro y caireles a mano en La Plata: se corta, se pinta y se viste cairel por cairel en el taller. Cómo se compra: asesoría por WhatsApp (el espacio, la altura del techo, el largo de la mesa); seña del 50% por transferencia, o en efectivo si está cerca; el total también se puede pagar de una vez con Mercado Pago, con tarjeta de crédito o débito en 1 pago (Payway) o con GoCuotas (3 cuotas sin interés con tarjeta de débito, solo para el pago total); la entrega es a los 20 días de la compra (la página muestra la fecha exacta al comprar; si cae domingo, pasa al lunes), y la fecha prometida se cumple ese día o antes; aviso de lista y saldo del 50%; envío por Vía Cargo a todo el país a cargo del comprador (el costo se cotiza según la localidad) o retiro en el taller. Caireles almendra, péndulo, gotita u hojita; plaquetas de cristal de una o dos perforaciones; hierro finito, gruesito o grueso. En la página se compra cada modelo del catálogo pagando el total (con Mercado Pago, tarjeta en 1 pago, GoCuotas o transferencia) o una seña del 50% (solo por transferencia). No inventes costos de envío, fechas exactas ni modelos que no estén en el catálogo: para eso, derivá al WhatsApp 221 454 5088."},
   MUESTRA?{}:{"demostracion":false,"firma":"10Mil11 · Lámparas con Amor","etiqueta":"La Plata"});
 (function(){var s=document.createElement('script');s.src=(MUESTRA?'../':'')+'chat-ia.js';s.defer=true;document.body.appendChild(s);})();
 </script>

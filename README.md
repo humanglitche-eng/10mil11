@@ -10,8 +10,8 @@ hechas a mano en La Plata. HTML estático, lo publica GitHub Pages con cada push
 - **Reserva con seña** («Reservar»): contra la API de la plataforma
   (`api.hg-vl.com/v1/10mil11`). La seña es la variante `sena` de cada lámpara y el
   precio lo pone el servidor; se paga por Mercado Pago (la cuenta de 10Mil11), por
-  GoCuotas (cuotas con débito, usuario sucursal de 10Mil11) o por transferencia a su
-  alias. Cada forma aparece sola cuando el comercio la prende en el panel → Ajustes →
+  GoCuotas (cuotas con débito, usuario sucursal de 10Mil11), con tarjeta en 1 pago
+  (Payway: la tarjeta se carga en `negocio.hg-vl.com/pagar`) o por transferencia a su alias. Cada forma aparece sola cuando el comercio la prende en el panel → Ajustes →
   Cómo te pagan; el botón, cuando hay al menos una.
 - **Vitrina**: la misma página se muestra en `demos.hg-vl.com/demo-10mil11`. Allí
   `MUESTRA` es true: se ve la etiqueta de demo y la reserva lleva a este sitio (la
