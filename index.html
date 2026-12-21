@@ -885,9 +885,9 @@ const RES={listo:false,formas:[],trf:null,precios:{}};
 const ONLINE={mp:{id:'mercadopago',nom:'Mercado Pago',chip:'Mercado Pago'},
               go:{id:'gocuotas',nom:'GoCuotas',chip:'GoCuotas · 3 cuotas sin interés'},
               pw:{id:'payway',nom:'tarjeta',chip:'Tarjeta · 1 pago'}};
-// Prueba interna (2026-12-21): entrando con ?cuotas6 la tarjeta se carga en pagar.html de este sitio, con 6 cuotas de Banco Provincia.
+// Prueba interna (2026-12-21): entrando con ?cuotas6 la tarjeta se carga en pagar.html de este sitio, de 1 a 6 cuotas de Banco Provincia.
 const PRUEBA6=!MUESTRA&&new URLSearchParams(location.search).has('cuotas6');
-if(PRUEBA6) ONLINE.pw.chip='Tarjeta · prueba 6 cuotas';
+if(PRUEBA6) ONLINE.pw.chip='Tarjeta · prueba 1 a 6 cuotas';
 // La vuelta a gracias.html: el `via` dice quién cobró (sin `via`, Mercado Pago).
 const vueltaDe=f=>new URL('gracias.html'+(f==='mp'?'':'?via='+f),location.href).href;
 // Cuotas sin interés de GoCuotas: las que tiene la sucursal. Si cambian, cambiar también la franja de arriba.

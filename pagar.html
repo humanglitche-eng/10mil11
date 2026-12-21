@@ -7,7 +7,7 @@
 <title>Pagar el pedido · 10Mil11</title>
 <!--
   Pago con tarjeta de 10Mil11 en su propio sitio: pagar.html?p=<código>&cuotas=6. Copia de negocio/pagar.html de la plataforma
-  (hg-infra), hecha el 2026-12-21 para PROBAR las 6 cuotas de Banco Provincia. Nadie llega acá desde la compra normal: solo
+  (hg-infra), hecha el 2026-12-21 para PROBAR las cuotas de Banco Provincia (de 1 a 6, sin interés). Nadie llega acá desde la compra normal: solo
   entrando a la web con ?cuotas6. La tarjeta la tokeniza la librería de Payway; a la API viaja solo el token.
 -->
 <style>
@@ -66,10 +66,7 @@ a.otra{display:block;text-align:center;color:var(--tenue);font-size:13px;margin-
             <label>DNI del titular<input id="pwDni" inputmode="numeric" placeholder="30123456"></label>
             <label>Email (opcional)<input id="pwMail" type="email" autocomplete="email" placeholder="vos@mail.com"></label>
           </div>
-          <fieldset class="tipo" id="pwCuotas" hidden><legend>Prueba interna · Banco Provincia, crédito Visa o Mastercard</legend>
-            <label><input type="radio" name="pwCuo" value="1">1 pago</label>
-            <label><input type="radio" name="pwCuo" value="6" checked><span id="pwCuo6"></span></label>
-          </fieldset>
+          <label id="pwCuotas" hidden>Cuotas sin interés · solo crédito Visa o Mastercard del Banco Provincia<select id="pwCuo"></select></label>
           <button id="pwPagar" class="primario">Pagar con tarjeta</button>
         </div>
       </div>
@@ -95,11 +92,11 @@ const vuelta = (r) => { const u = new URL('gracias.html', location.href); u.sear
 let PROV = [], PEDIDO = null;
 /* PRUEBA (2026-12-21) de las 6 cuotas de Banco Provincia, «Navidad y Reyes»: solo si al link se le agrega
    `&cuotas=6` y solo los días de la promoción. Sin eso, todo sigue en 1 pago. No es un secreto ni un control: la API no limita
-   las cuotas. No dice «sin interés» a propósito: es lo que la prueba tiene que confirmar. Se saca cuando el banco conteste. */
+   las cuotas. De 1 a 6 sin interés, según la carta del banco. Se saca cuando el banco conteste. */
 const PIDE6 = q.get('cuotas') === '6';
 const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
 const enPromo = () => { const h = hoyAR(); return (h >= '2026-12-19' && h <= '2026-12-23') || h === '2027-01-05'; };
-const cuotasElegidas = () => PIDE6 ? Number((document.querySelector('[name=pwCuo]:checked') || {}).value || 1) : 1;
+const cuotasElegidas = () => PIDE6 ? Number($('pwCuo').value || 1) : 1;
 
 async function api(ruta, op = {}) {
   const r = await fetch(`${API}/v1/${encodeURIComponent(M)}${ruta}`, { ...op, headers: { 'content-type': 'application/json', ...(op.headers || {}) } });
@@ -121,7 +118,7 @@ async function arrancar() {
   $('total').textContent = plata(ped.total);
   $('lineas').innerHTML = (ped.lineas || []).map((l) => `<div><span>${l.cantidad}× ${esc(l.nombre)}${l.etiqueta ? ' · ' + esc(l.etiqueta) : ''}</span><span>${plata(l.precio * l.cantidad)}</span></div>`).join('');
   $('cargando').hidden = true; $('pedido').hidden = false;
-  if (PIDE6) { $('pwCuotas').hidden = false; $('pwCuo6').textContent = `6 cuotas de ${plata(Math.round(ped.total / 6))}`; botonCuotas(); }
+  if (PIDE6) { $('pwCuotas').hidden = false; $('pwCuo').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === 6 ? ' selected' : ''}>${n === 1 ? '1 pago' : n + ' cuotas'} de ${plata(Math.round(ped.total / n))}</option>`).join(''); botonCuotas(); }
 
   // Volvió del proveedor: se mira cómo quedó, unas veces, porque el webhook puede tardar unos segundos.
   if (q.get('r')) { $('opciones').innerHTML = ''; return esperarResultado(); }
@@ -136,7 +133,7 @@ async function arrancar() {
   }
   $('volver').href = './'; $('volver').hidden = false;
 }
-function botonCuotas() { $('pwPagar').textContent = cuotasElegidas() === 6 ? 'Pagar en 6 cuotas' : 'Pagar en 1 pago'; }
+function botonCuotas() { $('pwPagar').textContent = cuotasElegidas() > 1 ? `Pagar en ${cuotasElegidas()} cuotas` : 'Pagar en 1 pago'; }
 $('pwCuotas').addEventListener('change', botonCuotas);
 $('otra').addEventListener('click', (ev) => { ev.preventDefault(); $('otra').hidden = true; $('payway').hidden = true; $('opciones').hidden = false; });
 
@@ -185,8 +182,8 @@ $('pwPagar').addEventListener('click', async () => {
   if (num.length < 13 || !mm || !aa || !$('pwCvv').value || !$('pwNom').value) return estado('Completá los datos de la tarjeta.', false);
   if (dni.length < 7) return estado('Escribí el DNI del titular de la tarjeta.', false);   // Payway lo exige
   const cuotas = cuotasElegidas();
-  if (cuotas === 6 && !enPromo()) return estado('Las 6 cuotas se prueban del 19 al 23 de diciembre o el 5 de enero. No se cobró nada.', false);
-  if (cuotas === 6 && (tipo !== 'credito' || ![1, 104].includes(metodoDeBin(num.slice(0, 6), false)))) return estado('Las 6 cuotas son solo con crédito Visa o Mastercard del Banco Provincia. No se cobró nada.', false);
+  if (cuotas > 1 && !enPromo()) return estado('Las cuotas sin interés son del 19 al 23 de diciembre o el 5 de enero. No se cobró nada.', false);
+  if (cuotas > 1 && (tipo !== 'credito' || ![1, 104].includes(metodoDeBin(num.slice(0, 6), false)))) return estado('Las cuotas sin interés son solo con crédito Visa o Mastercard del Banco Provincia. No se cobró nada.', false);
   let enviado = false;
   $('pwPagar').disabled = true;
   try {
