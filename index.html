@@ -885,6 +885,9 @@ const RES={listo:false,formas:[],trf:null,precios:{}};
 const ONLINE={mp:{id:'mercadopago',nom:'Mercado Pago',chip:'Mercado Pago'},
               go:{id:'gocuotas',nom:'GoCuotas',chip:'GoCuotas · 3 cuotas sin interés'},
               pw:{id:'payway',nom:'tarjeta',chip:'Tarjeta · 1 pago'}};
+// Prueba interna (2026-12-21): entrando con ?cuotas6 la tarjeta se carga en pagar.html de este sitio, con 6 cuotas de Banco Provincia.
+const PRUEBA6=!MUESTRA&&new URLSearchParams(location.search).has('cuotas6');
+if(PRUEBA6) ONLINE.pw.chip='Tarjeta · prueba 6 cuotas';
 // La vuelta a gracias.html: el `via` dice quién cobró (sin `via`, Mercado Pago).
 const vueltaDe=f=>new URL('gracias.html'+(f==='mp'?'':'?via='+f),location.href).href;
 // Cuotas sin interés de GoCuotas: las que tiene la sucursal. Si cambian, cambiar también la franja de arriba.
@@ -1069,6 +1072,7 @@ $('pvForm').addEventListener('submit',async e=>{
       const q=await fetch(`${API}/v1/10mil11/pedidos/${encodeURIComponent(p.codigo)}/pagar`,{method:'POST',
         headers:{'content-type':'application/json'},body:JSON.stringify({proveedor:ONLINE[forma].id,volver:vueltaDe(forma)})});
       const j=await q.json().catch(()=>({}));
+      if(q.ok&&j.url&&forma==='pw'&&PRUEBA6){ location.href='pagar.html?p='+encodeURIComponent(p.codigo)+'&cuotas=6'; return; }
       if(q.ok&&j.url){ location.href=forma==='pw'?j.url+'&volver='+encodeURIComponent(vueltaDe('pw')):j.url; return; }
       gracias.searchParams.set('via',forma); gracias.searchParams.set('r','no');
     } else gracias.searchParams.set('via','trf');

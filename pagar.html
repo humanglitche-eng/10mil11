@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pagar el pedido · 10Mil11</title>
+<!--
+  Pago con tarjeta de 10Mil11 en su propio sitio: pagar.html?p=<código>&cuotas=6. Copia de negocio/pagar.html de la plataforma
+  (hg-infra), hecha el 2026-12-21 para PROBAR las 6 cuotas de Banco Provincia. Nadie llega acá desde la compra normal: solo
+  entrando a la web con ?cuotas6. La tarjeta la tokeniza la librería de Payway; a la API viaja solo el token.
+-->
+<style>
+:root{--fondo:#0b0b0f;--panel:#14141b;--borde:#26262f;--texto:#eeeef3;--tenue:#8d8d9c;--acento:#d3a95e;--si:#3ddc84;--no:#ff5c5c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--texto);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:24px 14px}
+main{width:100%;max-width:460px}
+.caja{background:var(--panel);border:1px solid var(--borde);border-radius:16px;padding:20px}
+h1{font-size:15px;letter-spacing:.2em;text-transform:uppercase;margin:0 0 4px;font-weight:500}
+.sub{color:var(--tenue);font-size:13px;margin:0 0 16px}
+.total{font-size:34px;font-weight:700;margin:6px 0 2px}
+.lineas{color:var(--tenue);font-size:13px;margin:0 0 18px;display:grid;gap:3px}
+.lineas div{display:flex;justify-content:space-between;gap:10px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--borde);background:#0e0e14;color:var(--texto);padding:13px 16px;width:100%;min-height:48px;margin-top:8px;text-align:left;display:flex;justify-content:space-between;align-items:center}
+button:hover{border-color:var(--acento)}button:disabled{opacity:.5;cursor:wait}
+button.primario{background:var(--acento);border-color:var(--acento);color:#0b0907;justify-content:center}
+button small{color:var(--tenue);font-size:12px}
+.form{display:grid;gap:10px;margin-top:12px}
+label{font-size:12.5px;color:var(--tenue);display:grid;gap:4px}
+input,select{font:inherit;background:#0e0e14;border:1px solid var(--borde);color:var(--texto);border-radius:10px;padding:11px 12px;width:100%}
+input:focus{outline:none;border-color:var(--acento)}
+.tipo{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.tipo legend{font-size:12.5px;color:var(--tenue);padding:0;margin-bottom:4px}
+.tipo label{display:flex;align-items:center;gap:9px;font-size:15px;color:var(--texto);background:#0e0e14;border:1px solid var(--borde);border-radius:10px;padding:11px 12px;min-height:48px;cursor:pointer}
+.tipo label:has(:checked),.tipo label:focus-within{border-color:var(--acento)}.tipo input{width:auto;margin:0;accent-color:var(--acento)}
+a.otra{display:block;text-align:center;color:var(--tenue);font-size:13px;margin-top:14px;padding:8px}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.estado{padding:14px;border-radius:12px;margin-top:14px;font-size:14px;border:1px solid var(--borde)}
+.estado.ok{border-color:#2a6b45;color:var(--si)}.estado.mal{border-color:#5a2a2a;color:#ffb4b4}
+.foot{color:var(--tenue);font-size:11.5px;margin-top:16px;text-align:center}
+.sandbox{font-size:11px;color:#ffb84d;border:1px solid #5a4a1a;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+</style>
+</head>
+<body>
+<main>
+  <div class="caja">
+    <h1 id="neg">Pagar</h1>
+    <p class="sub" id="cod"></p>
+    <div id="cargando">Buscando tu pedido…</div>
+    <div id="pedido" hidden>
+      <div class="total" id="total"></div>
+      <div class="lineas" id="lineas"></div>
+      <div id="opciones"></div>
+      <div id="payway" hidden>
+        <div class="form">
+          <fieldset class="tipo"><legend>Tu tarjeta es de</legend>
+            <label><input type="radio" name="pwTipo" value="credito">Crédito</label>
+            <label><input type="radio" name="pwTipo" value="debito">Débito</label>
+          </fieldset>
+          <label>Número de tarjeta<input id="pwNum" inputmode="numeric" autocomplete="cc-number" placeholder="4507 9900 0000 4905"></label>
+          <label>Nombre como figura<input id="pwNom" autocomplete="cc-name" placeholder="NOMBRE APELLIDO"></label>
+          <div class="fila">
+            <label>Vence (MM/AA)<input id="pwVto" inputmode="numeric" autocomplete="cc-exp" placeholder="12/28"></label>
+            <label>Código<input id="pwCvv" inputmode="numeric" autocomplete="cc-csc" placeholder="123"></label>
+          </div>
+          <div class="fila">
+            <label>DNI del titular<input id="pwDni" inputmode="numeric" placeholder="30123456"></label>
+            <label>Email (opcional)<input id="pwMail" type="email" autocomplete="email" placeholder="vos@mail.com"></label>
+          </div>
+          <fieldset class="tipo" id="pwCuotas" hidden><legend>Prueba interna · Banco Provincia, crédito Visa o Mastercard</legend>
+            <label><input type="radio" name="pwCuo" value="1">1 pago</label>
+            <label><input type="radio" name="pwCuo" value="6" checked><span id="pwCuo6"></span></label>
+          </fieldset>
+          <button id="pwPagar" class="primario">Pagar con tarjeta</button>
+        </div>
+      </div>
+      <div id="estado" class="estado" role="status" hidden></div>
+      <a class="otra" id="otra" href="#" hidden>Pagar de otra forma</a>
+      <a class="otra" id="volver" href="#" hidden>Volver a la tienda</a>
+    </div>
+    <div id="error" class="estado mal" hidden></div>
+  </div>
+  <p class="foot">Pago procesado por el proveedor que elijas. Este comercio nunca ve tu tarjeta.</p>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const M = '10mil11', P = (q.get('p') || '').toUpperCase();
+const plata = (c) => '$ ' + (c / 100).toLocaleString('es-AR');
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const NOMBRE = { mercadopago: 'Mercado Pago', payway: 'Payway (tarjeta)', openpay: 'Openpay', gocuotas: 'GoCuotas (cuotas con débito)' };
+const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:3939' : 'https://api.hg-vl.com';
+/* Aprobada, sigue en la página de gracias; «Volver a la tienda» va al inicio, no al reintento, que cobraría en 1 pago. */
+const vuelta = (r) => { const u = new URL('gracias.html', location.href); u.searchParams.set('via', 'pw'); u.searchParams.set('p', P); u.searchParams.set('r', r); return u.href; };
+let PROV = [], PEDIDO = null;
+/* PRUEBA (2026-12-21) de las 6 cuotas de Banco Provincia, «Navidad y Reyes»: solo si al link se le agrega
+   `&cuotas=6` y solo los días de la promoción. Sin eso, todo sigue en 1 pago. No es un secreto ni un control: la API no limita
+   las cuotas. No dice «sin interés» a propósito: es lo que la prueba tiene que confirmar. Se saca cuando el banco conteste. */
+const PIDE6 = q.get('cuotas') === '6';
+const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+const enPromo = () => { const h = hoyAR(); return (h >= '2026-12-19' && h <= '2026-12-23') || h === '2027-01-05'; };
+const cuotasElegidas = () => PIDE6 ? Number((document.querySelector('[name=pwCuo]:checked') || {}).value || 1) : 1;
+
+async function api(ruta, op = {}) {
+  const r = await fetch(`${API}/v1/${encodeURIComponent(M)}${ruta}`, { ...op, headers: { 'content-type': 'application/json', ...(op.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('error ' + r.status));
+  return j;
+}
+function fallar(t) { $('cargando').hidden = true; $('error').hidden = false; $('error').textContent = t; }
+function estado(t, ok) { const e = $('estado'); e.hidden = false; e.className = 'estado ' + (ok ? 'ok' : 'mal'); e.textContent = t; }
+
+async function arrancar() {
+  if (!M || !P) return fallar('Falta el comercio o el código del pedido en el link.');
+  let ped, pagos;
+  try { [ped, pagos] = await Promise.all([api(`/pedidos/${encodeURIComponent(P)}`), api('/pagos')]); }
+  catch (e) { return fallar(e.message === 'pedido no encontrado' ? 'No encontré ese pedido. Revisá el código.' : e.message); }
+  PEDIDO = ped; PROV = pagos.proveedores || [];
+  $('neg').textContent = pagos.marca.nombre;
+  $('cod').textContent = `Pedido ${P}`;
+  $('total').textContent = plata(ped.total);
+  $('lineas').innerHTML = (ped.lineas || []).map((l) => `<div><span>${l.cantidad}× ${esc(l.nombre)}${l.etiqueta ? ' · ' + esc(l.etiqueta) : ''}</span><span>${plata(l.precio * l.cantidad)}</span></div>`).join('');
+  $('cargando').hidden = true; $('pedido').hidden = false;
+  if (PIDE6) { $('pwCuotas').hidden = false; $('pwCuo6').textContent = `6 cuotas de ${plata(Math.round(ped.total / 6))}`; botonCuotas(); }
+
+  // Volvió del proveedor: se mira cómo quedó, unas veces, porque el webhook puede tardar unos segundos.
+  if (q.get('r')) { $('opciones').innerHTML = ''; return esperarResultado(); }
+  if (ped.estado === 'cancelado') return estado('Este pedido está cancelado.', false);
+  try { const pg = await api(`/pedidos/${encodeURIComponent(P)}/pago`); if (pg.pagado) return estado('Este pedido ya está pagado. ¡Gracias!', true); } catch {}
+  if (!PROV.length) return estado('Este comercio todavía no cobra online. Pagá al recibir o por WhatsApp.', false);
+  $('opciones').innerHTML = PROV.map((p) =>
+    `<button data-pv="${p.proveedor}">${esc(NOMBRE[p.proveedor] || p.proveedor)}${p.entorno === 'sandbox' ? '<span class="sandbox">prueba</span>' : ''}<small>${p.proveedor === 'payway' ? 'acá mismo' : 'te lleva al proveedor'}</small></button>`).join('');
+  // Viene de la tienda con Payway ya elegido: se abre el formulario y el resto queda a un toque.
+  if (PROV.some((p) => p.proveedor === 'payway')) {
+    $('payway').hidden = false; $('opciones').hidden = true; $('otra').hidden = PROV.length < 2;
+  }
+  $('volver').href = './'; $('volver').hidden = false;
+}
+function botonCuotas() { $('pwPagar').textContent = cuotasElegidas() === 6 ? 'Pagar en 6 cuotas' : 'Pagar en 1 pago'; }
+$('pwCuotas').addEventListener('change', botonCuotas);
+$('otra').addEventListener('click', (ev) => { ev.preventDefault(); $('otra').hidden = true; $('payway').hidden = true; $('opciones').hidden = false; });
+
+$('opciones').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-pv]'); if (!b) return;
+  const pv = b.dataset.pv;
+  if (pv === 'payway') { $('payway').hidden = false; b.scrollIntoView({ behavior: 'smooth' }); return; }
+  b.disabled = true;
+  try {
+    const r = await api(`/pedidos/${encodeURIComponent(P)}/pagar`, { method: 'POST', body: JSON.stringify({ proveedor: pv }) });
+    if (!r.url) throw new Error('el proveedor no devolvió una página de pago');
+    location.href = r.url;
+  } catch (e) { estado(e.message, false); b.disabled = false; }
+});
+
+async function esperarResultado() {
+  estado('Confirmando el pago con el proveedor…', true);
+  for (let i = 0; i < 12; i++) {
+    try {
+      const pg = await api(`/pedidos/${encodeURIComponent(P)}/pago`);
+      if (pg.pagado || pg.estado === 'aprobado') return estado('¡Pago aprobado! Tu pedido quedó registrado como pagado.', true);
+      if (['rechazado', 'cancelado'].includes(pg.estado)) { estado('El pago no se aprobó. Podés intentar con otro medio.', false); return volverAOfrecer(); }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  estado('Todavía no me llegó la confirmación. Si pagaste, quedate tranquilo: el comercio la va a ver en unos minutos.', false);
+}
+function volverAOfrecer() { history.replaceState(null, '', `${location.pathname}?p=${encodeURIComponent(P)}`); arrancar(); }
+
+/* ── Payway: tokenizar con el SDK de Decidir y mandar SOLO el token ── */
+function sdkDecidir(entorno) {
+  return new Promise((res, rej) => {
+    if (window.Decidir) return res(window.Decidir);
+    const s = document.createElement('script');
+    s.src = entorno === 'produccion' ? 'https://live.decidir.com/static/v2.5/decidir.js' : 'https://developers.decidir.com/static/v2.5/decidir.js';
+    s.onload = () => res(window.Decidir); s.onerror = () => rej(new Error('no pude cargar el SDK de Payway'));
+    document.head.appendChild(s);
+  });
+}
+$('pwPagar').addEventListener('click', async () => {
+  const cfg = PROV.find((p) => p.proveedor === 'payway');
+  if (!cfg || !cfg.clave_publica) return estado('Payway no está configurado en este comercio.', false);
+  const num = $('pwNum').value.replace(/\D/g, ''), [mm, aa] = $('pwVto').value.split('/').map((x) => (x || '').trim());
+  const tipo = (document.querySelector('[name=pwTipo]:checked') || {}).value, dni = $('pwDni').value.replace(/\D/g, '');
+  if (!tipo) return estado('Elegí si tu tarjeta es de crédito o de débito.', false);
+  if (num.length < 13 || !mm || !aa || !$('pwCvv').value || !$('pwNom').value) return estado('Completá los datos de la tarjeta.', false);
+  if (dni.length < 7) return estado('Escribí el DNI del titular de la tarjeta.', false);   // Payway lo exige
+  const cuotas = cuotasElegidas();
+  if (cuotas === 6 && !enPromo()) return estado('Las 6 cuotas se prueban del 19 al 23 de diciembre o el 5 de enero. No se cobró nada.', false);
+  if (cuotas === 6 && (tipo !== 'credito' || ![1, 104].includes(metodoDeBin(num.slice(0, 6), false)))) return estado('Las 6 cuotas son solo con crédito Visa o Mastercard del Banco Provincia. No se cobró nada.', false);
+  let enviado = false;
+  $('pwPagar').disabled = true;
+  try {
+    const Decidir = await sdkDecidir(cfg.entorno);
+    const d = new Decidir(cfg.entorno === 'produccion' ? 'https://live.decidir.com/api/v2' : 'https://developers.decidir.com/api/v2', true);   // true = sin Cybersource: la API no manda esos datos
+    d.setPublishableKey(cfg.clave_publica); d.setTimeout(8000);
+    const form = document.createElement('form');
+    const campo = (n, v) => { const i = document.createElement('input'); i.setAttribute('data-decidir', n); i.value = v; form.appendChild(i); };
+    campo('card_number', num); campo('card_expiration_month', mm.padStart(2, '0')); campo('card_expiration_year', aa.slice(-2));
+    campo('security_code', $('pwCvv').value.trim()); campo('card_holder_name', $('pwNom').value.trim());
+    campo('card_holder_doc_type', 'dni'); campo('card_holder_doc_number', dni);
+    const tok = await new Promise((res, rej) => d.createToken(form, (st, r) => st === 200 || st === 201 ? res(r) : rej(errorDeTarjeta(st, r))));
+    enviado = true;
+    const r = await api(`/pedidos/${encodeURIComponent(P)}/pagar`, { method: 'POST', body: JSON.stringify({
+      proveedor: 'payway', token: tok.id, bin: tok.bin, payment_method_id: metodoDeBin(tok.bin, tipo === 'debito'), cuotas, email: $('pwMail').value.trim() || undefined }) });
+    if (r.estado === 'aprobado') { cerrar(); estado('¡Pago aprobado! Tu pedido quedó registrado como pagado.', true); location.href = vuelta('ok'); }
+    else if (r.estado === 'pendiente') { cerrar(); estado('Payway todavía está procesando el pago. No lo hagas de nuevo: el comercio te confirma.', true); }
+    else { const m = r.detalle && r.detalle.reason, por = m && typeof m === 'object' ? m.description : m;
+      estado(`La tarjeta no se aprobó${por ? ' (' + por + ')' : ''}. Revisá si es de crédito o de débito, o probá con otra.`, false); }
+  } catch (e) {
+    // Payway contestó que no (o la API no llegó a pedirlo): se puede reintentar. Si se cortó con el cobro en viaje, no se sabe: otro intento podría cobrar dos veces.
+    if (e.sinPayway) { $('payway').hidden = true; $('otra').hidden = true; $('opciones').hidden = false; const b = $('opciones').querySelector('[data-pv=payway]'); if (b) b.hidden = true; estado(e.message, false); }
+    else if (!enviado || /contestó 4\d\d|demasiados intentos|ya está cobrado|cancelado|no está activo|cobro no disponible/.test(e.message)) estado(/contestó 4/.test(e.message) ? 'Payway no aceptó los datos. Revisá el número, el vencimiento y si es de crédito o de débito.' : e.message, false);
+    else { cerrar(); estado('Se cortó la conexión y no sabemos si el pago entró. No lo hagas de nuevo: escribile al comercio con tu código de pedido.', false); }
+  }
+  finally { $('pwPagar').disabled = false; }
+});
+/* Payway no tomó los datos (todavía no hay cobro). Contesta { validation_errors: [{ param }] }; la librería, cuando el dato
+   ni sale de la página, { error: [{ param }] }. `datos_site.site_id` es la cuenta del comercio sin habilitar, no la tarjeta. */
+function errorDeTarjeta(st, r) {
+  const v = r && (r.validation_errors || r.error), campo = String((Array.isArray(v) && v[0] && v[0].param) || '');
+  console.warn('payway', st, campo);
+  if (/site/.test(campo) || st === 401 || st === 403) return Object.assign(new Error('El pago con tarjeta por Payway no está disponible en este momento. No se te cobró nada: elegí otra forma de pago.'), { sinPayway: true });
+  const que = /card_number/.test(campo) ? 'el número de la tarjeta' : /expir/.test(campo) ? 'el vencimiento' : /security/.test(campo) ? 'el código de seguridad'
+    : /identification|doc_/.test(campo) ? 'el DNI' : /holder_name/.test(campo) ? 'el nombre, como figura en la tarjeta' : '';
+  return new Error(que ? `Revisá ${que}. No se te cobró nada.` : 'No pudimos conectar con Payway. No se te cobró nada: probá de nuevo o elegí otra forma de pago.');
+}
+const cerrar = () => { for (const id of ['payway', 'opciones', 'otra', 'volver']) $(id).hidden = true; };
+// Ids de medio de Decidir, crédito / débito: Visa 1 / 31, Master 104 / 105, Cabal 63 / 108, Maestro 106, Amex 65, Naranja 24.
+// El BIN dice la marca pero no si es de débito: eso lo elige el cliente (una Visa débito mandada como 1 sale rechazada).
+function metodoDeBin(bin, debito) {
+  const b = String(bin || '');
+  if (/^4/.test(b)) return debito ? 31 : 1;
+  if (/^(5[1-5]|2[2-7])/.test(b)) return debito ? 105 : 104;
+  if (/^3[47]/.test(b)) return 65;
+  if (/^(589657|60)/.test(b)) return debito ? 108 : 63;
+  if (/^589562/.test(b)) return 24;
+  if (/^(50|5[6-8]|6)/.test(b)) return 106;
+  return debito ? 31 : 1;
+}
+arrancar();
+</script>
+</body>
+</html>
