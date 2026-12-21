@@ -7,8 +7,8 @@
 <title>Pagar el pedido · 10Mil11</title>
 <!--
   Pago con tarjeta de 10Mil11 en su propio sitio: pagar.html?p=<código>&cuotas=6. Copia de negocio/pagar.html de la plataforma
-  (hg-infra), hecha el 2026-12-21 para PROBAR las cuotas de Banco Provincia (de 1 a 6, sin interés). Nadie llega acá desde la compra normal: solo
-  entrando a la web con ?cuotas6. La tarjeta la tokeniza la librería de Payway; a la API viaja solo el token.
+  (hg-infra), hecha el 2026-12-21 para las cuotas de Banco Provincia (de 1 a 6, sin interés). La compra manda acá solo los días de la
+  promo (PROMO_BP en index.html); el resto del año usa la página de la plataforma. La tarjeta la tokeniza la librería de Payway; a la API viaja solo el token.
 -->
 <style>
 :root{--fondo:#0b0b0f;--panel:#14141b;--borde:#26262f;--texto:#eeeef3;--tenue:#8d8d9c;--acento:#d3a95e;--si:#3ddc84;--no:#ff5c5c}
@@ -66,7 +66,7 @@ a.otra{display:block;text-align:center;color:var(--tenue);font-size:13px;margin-
             <label>DNI del titular<input id="pwDni" inputmode="numeric" placeholder="30123456"></label>
             <label>Email (opcional)<input id="pwMail" type="email" autocomplete="email" placeholder="vos@mail.com"></label>
           </div>
-          <label id="pwCuotas" hidden>Cuotas sin interés · solo crédito Visa o Mastercard del Banco Provincia<select id="pwCuo"></select></label>
+          <label id="pwCuotas" hidden>Cuotas · más de 1, solo con crédito Visa o Mastercard del Banco Provincia, sin interés<select id="pwCuo"></select></label>
           <button id="pwPagar" class="primario">Pagar con tarjeta</button>
         </div>
       </div>
@@ -90,9 +90,8 @@ const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0
 /* Aprobada, sigue en la página de gracias; «Volver a la tienda» va al inicio, no al reintento, que cobraría en 1 pago. */
 const vuelta = (r) => { const u = new URL('gracias.html', location.href); u.searchParams.set('via', 'pw'); u.searchParams.set('p', P); u.searchParams.set('r', r); return u.href; };
 let PROV = [], PEDIDO = null;
-/* PRUEBA (2026-12-21) de las 6 cuotas de Banco Provincia, «Navidad y Reyes»: solo si al link se le agrega
-   `&cuotas=6` y solo los días de la promoción. Sin eso, todo sigue en 1 pago. No es un secreto ni un control: la API no limita
-   las cuotas. De 1 a 6 sin interés, según la carta del banco. Se saca cuando el banco conteste. */
+/* Cuotas de Banco Provincia, «Navidad y Reyes»: de 1 a 6 sin interés con `&cuotas=6` y solo los días de la promoción. Viene
+   marcado 1 pago, porque acá paga también quien tiene tarjeta de otro banco y la página no puede distinguirla. La API no limita las cuotas. */
 const PIDE6 = q.get('cuotas') === '6';
 const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
 const enPromo = () => { const h = hoyAR(); return (h >= '2026-12-19' && h <= '2026-12-23') || h === '2027-01-05'; };
@@ -118,7 +117,7 @@ async function arrancar() {
   $('total').textContent = plata(ped.total);
   $('lineas').innerHTML = (ped.lineas || []).map((l) => `<div><span>${l.cantidad}× ${esc(l.nombre)}${l.etiqueta ? ' · ' + esc(l.etiqueta) : ''}</span><span>${plata(l.precio * l.cantidad)}</span></div>`).join('');
   $('cargando').hidden = true; $('pedido').hidden = false;
-  if (PIDE6) { $('pwCuotas').hidden = false; $('pwCuo').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === 6 ? ' selected' : ''}>${n === 1 ? '1 pago' : n + ' cuotas'} de ${plata(Math.round(ped.total / n))}</option>`).join(''); botonCuotas(); }
+  if (PIDE6 && enPromo()) { $('pwCuotas').hidden = false; $('pwCuo').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}">${n === 1 ? '1 pago' : n + ' cuotas'} de ${plata(Math.round(ped.total / n))}</option>`).join(''); botonCuotas(); }
 
   // Volvió del proveedor: se mira cómo quedó, unas veces, porque el webhook puede tardar unos segundos.
   if (q.get('r')) { $('opciones').innerHTML = ''; return esperarResultado(); }
@@ -202,7 +201,7 @@ $('pwPagar').addEventListener('click', async () => {
     if (r.estado === 'aprobado') { cerrar(); estado('¡Pago aprobado! Tu pedido quedó registrado como pagado.', true); location.href = vuelta('ok'); }
     else if (r.estado === 'pendiente') { cerrar(); estado('Payway todavía está procesando el pago. No lo hagas de nuevo: el comercio te confirma.', true); }
     else { const m = r.detalle && r.detalle.reason, por = m && typeof m === 'object' ? m.description : m;
-      estado(`La tarjeta no se aprobó${por ? ' (' + por + ')' : ''}. Revisá si es de crédito o de débito, o probá con otra.`, false); }
+      estado(`La tarjeta no se aprobó${por ? ' (' + por + ')' : ''}. Revisá si es de crédito o de débito, o probá con otra.${cuotas > 1 ? ' Si no es del Banco Provincia, elegí 1 pago.' : ''}`, false); }
   } catch (e) {
     // Payway contestó que no (o la API no llegó a pedirlo): se puede reintentar. Si se cortó con el cobro en viaje, no se sabe: otro intento podría cobrar dos veces.
     if (e.sinPayway) { $('payway').hidden = true; $('otra').hidden = true; $('opciones').hidden = false; const b = $('opciones').querySelector('[data-pv=payway]'); if (b) b.hidden = true; estado(e.message, false); }
