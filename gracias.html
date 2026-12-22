@@ -109,16 +109,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=v=>'$ '+Number(v).toLocaleString('es-AR');
 const pedir=(ruta,op)=>fetch(`${API}/v1/10mil11${ruta}`,op).then(r=>r.ok?r.json():Promise.reject(r.status));
 // La fecha de entrega es la que se prometió al comprar: va en la nota del pedido («Entrega prometida:
-// dd/mm/aaaa»). Si un pedido viejo no la trae, se cuenta igual que la página: 20 días desde que se hizo.
-const DIAS_ENTREGA=20, ZONA_AR='America/Argentina/Buenos_Aires';
+// dd/mm/aaaa»). Desde el 22/12/2026 no se promete fecha: sin ese dato, no se muestra.
+const ZONA_AR='America/Argentina/Buenos_Aires';
 let FECHA='';
 function fechaDe(p){
   const m=/Entrega prometida:\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(p.nota||'');
-  let f=m?new Date(Date.UTC(+m[3],m[2]-1,+m[1],15)):null;
-  if(!f&&p.creado&&Number.isFinite(Date.parse(p.creado))){
-    f=new Date(Date.parse(p.creado)+DIAS_ENTREGA*864e5);
-    if(f.toLocaleDateString('en-US',{weekday:'short',timeZone:ZONA_AR})==='Sun') f.setTime(f.getTime()+864e5);
-  }
+  const f=m?new Date(Date.UTC(+m[3],m[2]-1,+m[1],15)):null;
   return f?f.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',timeZone:ZONA_AR}).replace(',',''):'';
 }
 let local={}; try{ local=JSON.parse(sessionStorage.getItem('10mil11:'+P)||'{}')||{}; }catch(_){}
