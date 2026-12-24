@@ -878,9 +878,9 @@ const ONLINE={mp:{id:'mercadopago',nom:'Mercado Pago',chip:'Mercado Pago'},
               go:{id:'gocuotas',nom:'GoCuotas',chip:'GoCuotas · 3 cuotas sin interés'},
               pw:{id:'payway',nom:'tarjeta',chip:'Tarjeta · 1 pago'}};
 // Promo de Banco Provincia por Payway: del 19 al 23/12/2026 (hora argentina), 1 a 6 cuotas sin interés para todos, y la tarjeta se
-// carga en pagar.html de este sitio. Se apaga sola: después vuelve a 1 pago en la página de la plataforma. Con ?cuotas6 se ve siempre.
-const PROMO_BP=['2026-12-19','2026-12-23'], PRUEBA6=new URLSearchParams(location.search).has('cuotas6');
-const cuotasBP=()=>{ const h=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}); return !MUESTRA&&(PRUEBA6||(h>=PROMO_BP[0]&&h<=PROMO_BP[1])); };
+// carga en pagar.html de este sitio. Se apaga sola: después vuelve a 1 pago en la página de la plataforma.
+const PROMO_BP=['2026-12-19','2026-12-23'];
+const cuotasBP=()=>{ const h=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}); return !MUESTRA&&h>=PROMO_BP[0]&&h<=PROMO_BP[1]; };
 window.cuotasBP=cuotasBP;   // lo usa también el asistente, más abajo
 // La vuelta a gracias.html: el `via` dice quién cobró (sin `via`, Mercado Pago).
 const vueltaDe=f=>new URL('gracias.html'+(f==='mp'?'':'?via='+f),location.href).href;

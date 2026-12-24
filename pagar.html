@@ -94,7 +94,7 @@ let PROV = [], PEDIDO = null;
    marcado 1 pago, porque acá paga también quien tiene tarjeta de otro banco y la página no puede distinguirla. La API no limita las cuotas. */
 const PIDE6 = q.get('cuotas') === '6';
 const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
-const enPromo = () => { const h = hoyAR(); return (h >= '2026-12-19' && h <= '2026-12-23') || h === '2027-01-05'; };
+const enPromo = () => { const h = hoyAR(); return h >= '2026-12-19' && h <= '2026-12-23'; };
 const cuotasElegidas = () => PIDE6 ? Number($('pwCuo').value || 1) : 1;
 
 async function api(ruta, op = {}) {
@@ -181,7 +181,7 @@ $('pwPagar').addEventListener('click', async () => {
   if (num.length < 13 || !mm || !aa || !$('pwCvv').value || !$('pwNom').value) return estado('Completá los datos de la tarjeta.', false);
   if (dni.length < 7) return estado('Escribí el DNI del titular de la tarjeta.', false);   // Payway lo exige
   const cuotas = cuotasElegidas();
-  if (cuotas > 1 && !enPromo()) return estado('Las cuotas sin interés son del 19 al 23 de diciembre o el 5 de enero. No se cobró nada.', false);
+  if (cuotas > 1 && !enPromo()) return estado('Las cuotas sin interés del Banco Provincia terminaron el 23 de diciembre: elegí 1 pago. No se cobró nada.', false);
   if (cuotas > 1 && (tipo !== 'credito' || ![1, 104].includes(metodoDeBin(num.slice(0, 6), false)))) return estado('Las cuotas sin interés son solo con crédito Visa o Mastercard del Banco Provincia. No se cobró nada.', false);
   let enviado = false;
   $('pwPagar').disabled = true;
